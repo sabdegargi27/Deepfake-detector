@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeepFake Detector</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --accent: #58a6ff;
+    --accent2: #3fb950;
+    --accent3: #d2a8ff;
+    --code-bg: #1c2128;
+    --tag-bg: #1f6feb22;
+    --tag-border: #1f6feb;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    padding: 1rem;
+    max-width: 960px;
+    margin: 0 auto;
+  }
+  h1 { font-size: 2rem; margin: 1.5rem 0 0.5rem; color: #fff; }
+  h2 { font-size: 1.5rem; margin: 2.5rem 0 1rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--border); color: #fff; }
+  h3 { font-size: 1.2rem; margin: 1.8rem 0 0.6rem; color: var(--accent); }
+  h4 { font-size: 1.05rem; margin: 1.4rem 0 0.5rem; color: var(--accent3); }
+  p { margin: 0.6rem 0; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .subtitle { color: var(--text-muted); font-size: 1.05rem; margin-bottom: 1.5rem; }
+  hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+  ul, ol { padding-left: 1.5rem; margin: 0.5rem 0; }
+  li { margin: 0.35rem 0; }
+  strong { color: #fff; }
+  em { color: var(--text-muted); }
+  code {
+    background: var(--code-bg);
+    padding: 0.15em 0.4em;
+    border-radius: 4px;
+    font-size: 0.9em;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    overflow-x: auto;
+    margin: 0.8rem 0;
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 0.8rem 0; font-size: 0.95rem; }
+  th { background: var(--card); color: var(--accent); text-align: left; padding: 0.6rem 1rem; border: 1px solid var(--border); }
+  td { padding: 0.5rem 1rem; border: 1px solid var(--border); }
+  tr:nth-child(even) td { background: var(--card); }
+  .tag {
+    display: inline-block;
+    background: var(--tag-bg);
+    border: 1px solid var(--tag-border);
+    color: var(--accent);
+    padding: 0.15em 0.6em;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    margin: 0.15rem;
+  }
+  .pipeline-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.2rem;
+    margin: 1rem 0;
+  }
+  .metric-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 0.8rem;
+    margin: 1rem 0;
+  }
+  .metric-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    text-align: center;
+  }
+  .metric-card .value { font-size: 1.6rem; font-weight: 700; color: var(--accent2); }
+  .metric-card .label { font-size: 0.85rem; color: var(--text-muted); margin-top: 0.2rem; }
+  .tree { font-family: "SFMono-Regular", Consolas, monospace; font-size: 0.82rem; line-height: 1.6; }
+  @media (max-width: 600px) {
+    body { padding: 0.6rem; }
+    h1 { font-size: 1.6rem; }
+    h2 { font-size: 1.25rem; }
+    pre { font-size: 0.78rem; padding: 0.7rem; }
+    .metric-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<h1>DeepFake Detector</h1>
+<p class="subtitle">A multi-modal deep learning pipeline for detecting AI-generated and manipulated media across <strong>images, video, and audio</strong>. Combines EfficientNet-B4 visual analysis, Wav2Vec2-AASIST audio deepfake detection, and audio-visual synchronization verification &mdash; with Grad-CAM explainability on every prediction.</p>
+
+<div>
+  <span class="tag">PyTorch</span>
+  <span class="tag">EfficientNet-B4</span>
+  <span class="tag">Wav2Vec2</span>
+  <span class="tag">AASIST</span>
+  <span class="tag">3D-CNN</span>
+  <span class="tag">Transformer</span>
+  <span class="tag">Grad-CAM</span>
+  <span class="tag">FastAPI</span>
+  <span class="tag">React</span>
+</div>
+
+<hr>
+
+<h2>Why This Project</h2>
+<p>Deepfake generation has become accessible to anyone with a GPU &mdash; and it's no longer limited to face-swaps. Voice cloning, lip-sync attacks, and fully synthetic audio are equally dangerous. Most existing detectors focus on a single modality or manipulation method, which makes them brittle in the real world. This project tackles that by:</p>
+<ul>
+  <li><strong>Multi-modal detection</strong> &mdash; analyzes visual, audio, and audio-visual synchronization signals, fusing them into a single verdict for video inputs</li>
+  <li>Training on <strong>diverse generation methods</strong> (inpainting, face-swap, text-to-image, neural vocoders, codec-based TTS) so the model generalizes beyond one technique</li>
+  <li>Using a <strong>tri-view inference strategy</strong> (tight face crop + surrounding context + full image) to catch both facial artifacts and blending inconsistencies</li>
+  <li>Detecting <strong>audio deepfakes</strong> with Wav2Vec2 + AASIST-style graph attention, covering voice cloning, text-to-speech, and vocoder-based spoofing</li>
+  <li>Verifying <strong>lip-audio synchronization</strong> with a 3D-CNN + Transformer cross-modal attention model to catch Wav2Lip / VideoReTalking style attacks</li>
+  <li>Providing <strong>Grad-CAM heatmaps</strong> on every prediction so the user can see <em>why</em> the model flagged something as fake</li>
+</ul>
+
+<hr>
+
+<h2>Results</h2>
+<p>Evaluated on a held-out test set of <strong>9,655 images</strong> (4,203 real / 5,452 fake):</p>
+<div class="metric-grid">
+  <div class="metric-card"><div class="value">0.9914</div><div class="label">ROC-AUC</div></div>
+  <div class="metric-card"><div class="value">0.9437</div><div class="label">F1 Score</div></div>
+  <div class="metric-card"><div class="value">0.9847</div><div class="label">Precision</div></div>
+  <div class="metric-card"><div class="value">0.9061</div><div class="label">Recall</div></div>
+  <div class="metric-card"><div class="value">93.9%</div><div class="label">Accuracy</div></div>
+</div>
+
+<hr>
+
+<h2>Dataset</h2>
+
+<h3>Visual Datasets</h3>
+<p>The visual model was trained on a merged dataset of <strong>~89K face images</strong> from two sources:</p>
+
+<h4>1. 140K Real and Fake Faces (Hugging Face)</h4>
+<p>Pre-cropped face images from a publicly available Hugging Face dataset. Used as a baseline source of real and GAN-generated faces.</p>
+
+<h4>2. DeepFakeFace (OpenRL)</h4>
+<p>A diverse deepfake dataset covering three distinct generation methods:</p>
+<ul>
+  <li><strong>Inpainting</strong> &mdash; face regions reconstructed using inpainting models</li>
+  <li><strong>InsightFace</strong> &mdash; face-swap using InsightFace identity transfer</li>
+  <li><strong>Text-to-Image</strong> &mdash; fully synthetic faces generated from text prompts (Stable Diffusion and similar)</li>
+</ul>
+<p>Real images in this dataset come from Wikipedia portrait photos.</p>
+
+<h4>Visual Split (70 / 15 / 15 by source)</h4>
+<table>
+  <tr><th>Split</th><th>Real</th><th>Fake</th><th>Total</th></tr>
+  <tr><td>Train</td><td>32,737</td><td>37,403</td><td>70,140</td></tr>
+  <tr><td>Val</td><td>4,318</td><td>5,430</td><td>9,748</td></tr>
+  <tr><td>Test</td><td>4,203</td><td>5,452</td><td>9,655</td></tr>
+</table>
+
+<h3>Audio Datasets</h3>
+<p>The audio model supports training on multiple audio anti-spoofing datasets:</p>
+<ul>
+  <li><strong>ASVspoof 2021 LA</strong> &mdash; the standard benchmark for audio anti-spoofing (~600K utterances covering replay, TTS, and voice conversion attacks)</li>
+  <li><strong>WaveFake</strong> &mdash; 196K clips generated by 6 neural vocoder architectures (MelGAN, Multi-band MelGAN, ParallelWaveGAN, WaveGlow, etc.)</li>
+  <li><strong>In-the-Wild</strong> &mdash; 38K real-world audio deepfakes collected from YouTube and podcasts</li>
+  <li><strong>Codecfake</strong> &mdash; codec-based TTS detection dataset covering modern neural codec vocoders (2024)</li>
+  <li><strong>MLAAD v2</strong> &mdash; Multi-Language Audio Anti-spoofing Dataset with 23 TTS systems across multiple languages (2024)</li>
+</ul>
+<p>Additionally, synthetic fakes can be generated locally using Edge-TTS, gTTS, and Piper for data augmentation.</p>
+
+<h3>AV-Sync Datasets</h3>
+<p>The synchronization model trains on:</p>
+<ul>
+  <li><strong>FakeAVCeleb</strong> &mdash; 25K videos with audio-only fakes, visual-only fakes, and both-modality fakes</li>
+  <li><strong>DFDC subset</strong> &mdash; audio-bearing videos extracted from existing DFDC downloads</li>
+  <li><strong>Generated sync negatives</strong> &mdash; programmatically created desynchronization samples using time-shifting, audio swapping, and speed mismatch via ffmpeg</li>
+</ul>
+
+<h3>Why these datasets?</h3>
+<ul>
+  <li><strong>Diversity of fakes:</strong> training on a single method (e.g., only GANs) produces a model that fails on face-swaps or diffusion outputs. Combining visual, audio, and AV-sync datasets forces each model to learn general manipulation cues rather than method-specific artifacts.</li>
+  <li><strong>Accessibility:</strong> all datasets are publicly available, making it easy to reproduce results.</li>
+  <li><strong>Scale:</strong> ~90K images for visual, hundreds of thousands of utterances for audio, and multi-modal video corpora provide sufficient data for transfer learning to converge well.</li>
+</ul>
+
+<hr>
+
+<h2>Architecture</h2>
+
+<h3>Inference Pipeline</h3>
+<div class="pipeline-box">
+<pre><code>Upload (image, video, or audio)
+  │
+  ├─ Image → MTCNN face detection + tri-view scoring → REAL / FAKE + Grad-CAM
+  │
+  ├─ Audio → Wav2Vec2-AASIST segmented scoring → REAL / FAKE
+  │
+  └─ Video → Three parallel streams, fused:
+         ├─ Visual (45%)  — per-frame face CNN, averaged
+         ├─ Audio  (30%)  — voice authenticity on extracted audio track
+         └─ AV-Sync (25%) — lip-audio synchronization verification
+              → Weighted fusion → REAL / FAKE + per-modality scores + Grad-CAM</code></pre>
+</div>
+
+<p><strong>Image:</strong> Each detected face is scored independently using tri-view analysis (tight face crop 55%, context crop 2.5x 20%, full image 25%) plus auxiliary JPEG-compressed and center-cropped forensic signals. Grad-CAM heatmap is generated on the full image.</p>
+<p><strong>Audio:</strong> The waveform is loaded at 16 kHz, silence-trimmed via energy-based VAD, and segmented into 4-second chunks. Each segment is scored independently; the final score combines mean and max segment scores (0.7 &times; mean + 0.3 &times; max).</p>
+<p><strong>Video:</strong> All three modalities run in parallel. Missing modalities (e.g., no audio track) are gracefully dropped and weights are renormalized. The response includes per-modality scores so users can see which signal triggered the detection.</p>
+
+<h3>Visual Model</h3>
+<ul>
+  <li><strong>Backbone:</strong> EfficientNet-B4 pretrained on ImageNet</li>
+  <li><strong>Head:</strong> Dropout(0.3) → Linear(1792 → 256) → ReLU → Dropout(0.15) → Linear(256 → 1)</li>
+  <li><strong>Output:</strong> Binary logit (sigmoid applied at inference)</li>
+  <li><strong>Video mode:</strong> Frames sampled at 3 FPS → MTCNN face extraction per frame → per-frame sigmoid scores averaged. An optional LSTM temporal model over per-frame backbone features is implemented but not used in production inference.</li>
+</ul>
+
+<h3>Audio Model</h3>
+<p>Two architecture options, selected via config:</p>
+<ul>
+  <li><strong>Wav2Vec2-AASIST (default):</strong> Wav2Vec2 (base / large / XLS-R-300M) as a feature extractor with weighted aggregation of the last N transformer layers → AASIST-style Graph Attention Pooling (two GAT layers with multi-head attention + attention-weighted readout) → MLP classifier. Inspired by ASVspoof challenge winners.</li>
+  <li><strong>Mel-CNN (lightweight):</strong> Mel-spectrogram (128 mels, 1024 FFT, 512 hop) → 4-layer CNN with BatchNorm → AdaptiveAvgPool → MLP classifier. Faster inference for resource-constrained environments.</li>
+</ul>
+
+<h3>AV-Sync Model</h3>
+<p>Detects whether lip movements are synchronized with the audio track, catching Wav2Lip / VideoReTalking style lip-sync attacks:</p>
+<ul>
+  <li><strong>Visual encoder (LipNet3DCNN):</strong> 3D-CNN over lip-region frame sequences (MTCNN landmark-based lip crops at 96&times;96) → temporal feature embeddings</li>
+  <li><strong>Audio encoder (AudioSyncEncoder):</strong> Mel-spectrogram (80 mels) + 2D-CNN → temporal audio tokens, interpolated to match the visual stream's time resolution</li>
+  <li><strong>Cross-modal fusion (CrossModalAttention):</strong> Concatenated AV tokens with modality embeddings + sinusoidal positional encoding → Transformer encoder (8 heads, 2 layers) → mean pooled</li>
+  <li><strong>Sync head:</strong> Linear → ReLU → Dropout → Linear → binary logit (positive = desynchronized)</li>
+  <li><strong>Inference:</strong> Sliding windows (up to 5) over lip sequence + aligned audio → averaged logits → SYNCED / DESYNCED</li>
+</ul>
+
+<h3>Training</h3>
+
+<h4>Visual Model</h4>
+<p>Two-phase transfer learning with AdamW optimizer:</p>
+<ol>
+  <li><strong>Phase 1</strong> (5 epochs): Backbone frozen, only classifier head trains at LR 1e-3</li>
+  <li><strong>Phase 2</strong> (up to 20 epochs): Full fine-tuning with differential LR &mdash; backbone at 1e-5, head at 1e-4. CosineAnnealing schedule. Early stopping on validation ROC-AUC (patience 5).</li>
+</ol>
+<p>Best checkpoint saved by validation ROC-AUC to <code>weights/best_model.pth</code>.</p>
+<p><strong>Loss:</strong> BCEWithLogitsLoss with auto-computed <code>pos_weight</code> to handle class imbalance.</p>
+<p><strong>Augmentations</strong> (training only): horizontal flip, brightness/contrast jitter, Gaussian noise, JPEG compression simulation, coarse dropout. Diverse mode adds Gaussian blur, sharpen, hue/saturation shifts, and downscale.</p>
+
+<h4>Audio Model</h4>
+<p>Two-phase transfer learning (similar strategy):</p>
+<ol>
+  <li><strong>Phase 1</strong> (5 epochs): Wav2Vec2 frozen, train graph attention head + classifier at LR 1e-3</li>
+  <li><strong>Phase 2</strong> (up to 15 epochs): Unfreeze top transformer layers, fine-tune with differential LR &mdash; backbone at 1e-5, head at 1e-4. CosineAnnealing schedule. Early stopping on validation EER (patience 5).</li>
+</ol>
+<p>Best checkpoint saved to <code>weights/best_audio_model.pth</code>.</p>
+<p><strong>Primary metric:</strong> EER (Equal Error Rate) &mdash; standard for audio anti-spoofing. Also reports ROC-AUC, F1, and accuracy.</p>
+
+<h4>AV-Sync Model</h4>
+<p>Two-stage training:</p>
+<ol>
+  <li><strong>Stage 1 &mdash; Contrastive pretraining</strong> (10 epochs): InfoNCE loss over aligned vs. shifted audio-visual pairs to learn cross-modal embeddings (temperature 0.07)</li>
+  <li><strong>Stage 2 &mdash; Binary fine-tuning</strong> (up to 20 epochs): BCE loss on sync vs. desync classification with early stopping (patience 5)</li>
+</ol>
+<p>Best checkpoint saved to <code>weights/best_av_sync_model.pth</code>.</p>
+
+<hr>
+
+<h2>Setup</h2>
+<pre><code>git clone &lt;repo-url&gt;
+cd DeepFakeDetector
+
+python -m venv venv
+source venv/bin/activate    # Linux/Mac
+# venv\Scripts\activate     # Windows
+
+pip install -r requirements.txt</code></pre>
+
+<p><strong>External dependency:</strong> <code>ffmpeg</code> and <code>ffprobe</code> must be installed and available on <code>PATH</code> for audio extraction from video files and sync-negative generation.</p>
+<pre><code># macOS
+brew install ffmpeg
+
+# Ubuntu/Debian
+sudo apt install ffmpeg</code></pre>
+
+<hr>
+
+<h2>Usage</h2>
+
+<h3>Run the App (Inference Only)</h3>
+<p>If you have the trained weights, you can run inference directly without any training. The system supports three weight files:</p>
+<ul>
+  <li><code>weights/best_model.pth</code> &mdash; visual model (required)</li>
+  <li><code>weights/best_audio_model.pth</code> &mdash; audio model (optional, lazy-loaded on first audio/video upload)</li>
+  <li><code>weights/best_av_sync_model.pth</code> &mdash; AV-sync model (optional, lazy-loaded on first video upload)</li>
+</ul>
+<pre><code># Start the FastAPI backend
+uvicorn deepfake_detector.api.main:app --reload --port 8000
+
+# In another terminal, start the React frontend
+cd frontend
+npm install   # first time only
+npm run dev</code></pre>
+<ul>
+  <li>Frontend UI: <a href="http://localhost:5173">http://localhost:5173</a></li>
+  <li>API docs: <a href="http://localhost:8000/docs">http://localhost:8000/docs</a></li>
+</ul>
+<p>Upload any image, video, or audio file &mdash; the system auto-detects the input type, runs the appropriate pipeline(s), and returns a prediction with confidence scores.</p>
+
+<h3>API</h3>
+<p><strong><code>POST /predict</code></strong> &mdash; Upload an image, video, or audio file (auto-detected by content type / extension).</p>
+
+<p>Image response:</p>
+<pre><code>{
+  "prediction": "FAKE",
+  "confidence": 0.9437,
+  "gradcam_base64": "&lt;base64-encoded PNG heatmap&gt;",
+  "faces_analyzed": 1,
+  "per_face_results": [
+    {"face_id": 1, "prediction": "FAKE", "confidence": 0.9437}
+  ]
+}</code></pre>
+
+<p>Video response (multi-modal fusion):</p>
+<pre><code>{
+  "prediction": "FAKE",
+  "confidence": 0.9215,
+  "gradcam_base64": "&lt;base64-encoded PNG heatmap&gt;",
+  "num_frames_analyzed": 45,
+  "modality_scores": {
+    "visual": 0.9102,
+    "audio": 0.9437,
+    "av_sync": 0.8856
+  },
+  "audio_prediction": "FAKE",
+  "sync_prediction": "DESYNCED"
+}</code></pre>
+
+<p>Audio response:</p>
+<pre><code>{
+  "prediction": "FAKE",
+  "confidence": 0.9312,
+  "score": 0.9312,
+  "num_segments": 4,
+  "segment_scores": [0.9102, 0.9437, 0.9501, 0.9208]
+}</code></pre>
+
+<p><strong><code>GET /health</code></strong> &mdash; Returns status including loaded modalities: <code>{"status": "ok", "model_loaded": true}</code>.</p>
+
+<hr>
+
+<h2>Training from Scratch</h2>
+
+<h3>Visual Model</h3>
+
+<h4>Step 1: Download visual datasets</h4>
+<pre><code># 140K Real and Fake Faces (Hugging Face, ~2GB)
+python scripts/download_dataset.py --dataset 140k-faces
+
+# DeepFakeFace diverse dataset (OpenRL, ~5GB)
+python scripts/download_dataset.py --dataset diverse-faces</code></pre>
+
+<h4>Step 2: Extract faces and split</h4>
+<pre><code>python -m deepfake_detector.data.preprocessing --max-faces-per-video 15</code></pre>
+
+<h4>Step 3: Merge datasets (optional, if using both)</h4>
+<pre><code>python scripts/merge_datasets.py          # view composition stats
+python scripts/merge_datasets.py --balance # balance real/fake counts</code></pre>
+
+<h4>Step 4: Train</h4>
+<pre><code># Auto-detects device (CUDA / MPS / CPU) and selects appropriate config
+python -m deepfake_detector.training.train
+
+# Or specify a config:
+python -m deepfake_detector.training.train --config deepfake_detector/configs/diverse_training.yaml</code></pre>
+
+<h4>Step 5: Evaluate</h4>
+<pre><code>python -m deepfake_detector.training.evaluate</code></pre>
+<p>Generates ROC-AUC, F1, precision, recall, confusion matrix, ROC curve, and Grad-CAM sample visualizations in <code>outputs/</code>.</p>
+
+<h3>Audio Model</h3>
+
+<h4>Step 1: Download audio datasets</h4>
+<pre><code># Download individual datasets
+python scripts/download_audio_dataset.py --dataset asvspoof    # ASVspoof 2021 LA
+python scripts/download_audio_dataset.py --dataset wavefake    # WaveFake (6 vocoders)
+python scripts/download_audio_dataset.py --dataset in-the-wild # Real-world deepfakes
+python scripts/download_audio_dataset.py --dataset codecfake   # Codec-based TTS
+python scripts/download_audio_dataset.py --dataset mlaad       # Multi-language, 23 TTS systems
+
+# Or download all at once
+python scripts/download_audio_dataset.py --dataset all</code></pre>
+
+<h4>Step 2: Preprocess audio (VAD + segmentation)</h4>
+<pre><code>python -m deepfake_detector.data.audio_preprocessing
+# Custom paths:
+python -m deepfake_detector.data.audio_preprocessing --source-dir data/audio_raw/asvspoof --segment-duration 4.0</code></pre>
+
+<h4>Step 3: (Optional) Generate synthetic fakes for augmentation</h4>
+<pre><code>python scripts/generate_modern_fakes.py</code></pre>
+<p>Generates synthetic audio using Edge-TTS, gTTS, and Piper into <code>data/audio_raw/generated_modern/</code>.</p>
+
+<h4>Step 4: Train</h4>
+<pre><code>python -m deepfake_detector.training.train_audio
+
+# Or with a specific config:
+python -m deepfake_detector.training.train_audio --config deepfake_detector/configs/audio_training.yaml</code></pre>
+
+<h4>Step 5: Evaluate</h4>
+<pre><code>python -m deepfake_detector.training.evaluate_audio</code></pre>
+<p>Reports EER, min t-DCF, ROC-AUC, F1, and generates ROC/DET curves.</p>
+
+<h3>AV-Sync Model</h3>
+
+<h4>Step 1: Download AV datasets</h4>
+<pre><code>python scripts/download_av_dataset.py --dataset fakeavceleb  # FakeAVCeleb (25K videos)
+python scripts/download_av_dataset.py --dataset dfdc-av       # DFDC audio-bearing subset
+
+# Or download all
+python scripts/download_av_dataset.py --dataset all</code></pre>
+
+<h4>Step 2: Generate sync negatives</h4>
+<pre><code>python scripts/generate_sync_negatives.py</code></pre>
+<p>Creates desynchronization samples using time-shifting, audio swapping between videos, and audio speed mismatch via ffmpeg.</p>
+
+<h4>Step 3: Train</h4>
+<pre><code>python -m deepfake_detector.training.train_av_sync
+
+# Or with a specific config:
+python -m deepfake_detector.training.train_av_sync --config deepfake_detector/configs/av_sync_training.yaml</code></pre>
+<p>Runs contrastive pretraining (InfoNCE) followed by binary fine-tuning (BCE).</p>
+
+<hr>
+
+<h2>Project Structure</h2>
+<div class="pipeline-box">
+<pre class="tree"><code>DeepFakeDetector/
+├── deepfake_detector/
+│   ├── data/
+│   │   ├── dataset.py              # PyTorch Dataset, DataLoader, augmentations
+│   │   ├── dataset_adapters.py     # Normalize different dataset formats
+│   │   ├── preprocessing.py        # MTCNN face extraction + train/val/test split
+│   │   ├── audio_preprocessing.py  # Audio I/O, VAD, segmentation, lip extraction
+│   │   ├── audio_dataset.py        # Audio PyTorch Dataset + DataLoader
+│   │   └── av_sync_dataset.py      # AV-sync Dataset (aligned pairs + desync augmentation)
+│   ├── models/
+│   │   ├── image_model.py          # EfficientNet-B4 binary classifier
+│   │   ├── video_model.py          # Frame sampling, per-frame scoring, LSTM temporal
+│   │   ├── audio_model.py          # Wav2Vec2-AASIST + Mel-CNN audio classifiers
+│   │   ├── av_sync_model.py        # LipNet3DCNN + AudioSyncEncoder + CrossModalAttention
+│   │   └── gradcam.py              # Grad-CAM heatmap generation + encoding
+│   ├── training/
+│   │   ├── train.py                # Visual model training loop
+│   │   ├── evaluate.py             # Visual model evaluation
+│   │   ├── train_audio.py          # Audio model training (EER metric)
+│   │   ├── evaluate_audio.py       # Audio model evaluation (EER, min t-DCF, DET curves)
+│   │   └── train_av_sync.py        # AV-sync training (InfoNCE + binary BCE)
+│   ├── api/
+│   │   ├── main.py                 # FastAPI app with /predict and /health
+│   │   └── inference.py            # Multi-modal inference (image + video + audio)
+├── frontend/                          # React frontend (Vite + TypeScript)
+│   └── configs/
+│       ├── default.yaml            # Full config (visual + audio + AV-sync + inference)
+│       ├── mps_training.yaml       # Apple Silicon config
+│       ├── diverse_training.yaml   # Multi-dataset config (image 380, dropout 0.4)
+│       ├── audio_training.yaml     # Audio-only training config
+│       ├── av_sync_training.yaml   # AV-sync training config
+│       └── quick_test.yaml         # Smoke test config
+├── scripts/
+│   ├── download_dataset.py         # Download visual datasets (140k-faces, diverse, FF++, DFDC)
+│   ├── download_audio_dataset.py   # Download audio datasets (ASVspoof, WaveFake, etc.)
+│   ├── download_av_dataset.py      # Download AV datasets (FakeAVCeleb, DFDC-AV)
+│   ├── merge_datasets.py           # Merge and balance multiple datasets
+│   ├── generate_modern_fakes.py    # Generate synthetic audio fakes (Edge-TTS, gTTS, Piper)
+│   └── generate_sync_negatives.py  # Generate desync samples (time-shift, audio swap)
+├── data/                           # All datasets (gitignored)
+├── weights/                        # Trained model weights (gitignored)
+├── outputs/                        # Evaluation plots and metrics (gitignored)
+├── requirements.txt
+├── LICENSE
+└── README.md</code></pre>
+</div>
+
+<hr>
+
+<h2>Tech Stack</h2>
+<table>
+  <tr><th>Component</th><th>Technology</th></tr>
+  <tr><td>ML Framework</td><td>PyTorch + torchaudio</td></tr>
+  <tr><td>Visual Backbone</td><td>EfficientNet-B4 (ImageNet pretrained)</td></tr>
+  <tr><td>Audio Backbone</td><td>Wav2Vec2 (HuggingFace transformers)</td></tr>
+  <tr><td>Audio Pooling</td><td>AASIST-style Graph Attention Network</td></tr>
+  <tr><td>AV-Sync Visual</td><td>LipNet 3D-CNN</td></tr>
+  <tr><td>AV-Sync Fusion</td><td>Transformer cross-modal attention</td></tr>
+  <tr><td>Face Detection</td><td>MTCNN (facenet-pytorch)</td></tr>
+  <tr><td>Lip Extraction</td><td>MTCNN landmarks → lip crop</td></tr>
+  <tr><td>Augmentation</td><td>albumentations</td></tr>
+  <tr><td>Explainability</td><td>Grad-CAM (pytorch-grad-cam)</td></tr>
+  <tr><td>Loss Functions</td><td>BCEWithLogitsLoss, InfoNCE (contrastive)</td></tr>
+  <tr><td>Optimizer</td><td>AdamW + CosineAnnealingLR</td></tr>
+  <tr><td>Backend</td><td>FastAPI + uvicorn</td></tr>
+  <tr><td>Frontend</td><td>React (Vite + TypeScript)</td></tr>
+  <tr><td>Metrics</td><td>scikit-learn (ROC-AUC, EER, F1)</td></tr>
+  <tr><td>Audio I/O</td><td>torchaudio, librosa, soundfile</td></tr>
+  <tr><td>External Tools</td><td>ffmpeg / ffprobe</td></tr>
+</table>
+
+<hr>
+
+<h2>Author</h2>
+<p><strong>Gargi Sabde</strong></p>
+
+<h2>License</h2>
+<p>This project is licensed under the MIT License &mdash; see the <a href="LICENSE">LICENSE</a> file for details.</p>
+
+</body>
+</html>

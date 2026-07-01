@@ -1,0 +1,39 @@
+.section h3 {
+  margin: 0 0 4px;
+}
+
+.subtitle {
+  margin: 0 0 16px;
+  font-size: 0.88rem;
+  color: var(--color-text-muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 640px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.grid h4 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+
+.heatmap {
+  width: 100%;
+  border-radius: 8px;
+}
+
+.guide {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.8;
+  font-size: 0.9rem;
+}

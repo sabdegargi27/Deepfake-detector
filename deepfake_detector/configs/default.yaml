@@ -1,0 +1,98 @@
+data:
+  root_dir: "data"
+  image_size: 224
+  face_margin: 40
+  min_face_size: 60
+  num_workers: 4
+  pin_memory: true
+
+  # Frame sampling for video
+  frames_per_second: 3
+
+  # Dataset split ratios (by source video)
+  train_ratio: 0.7
+  val_ratio: 0.15
+  test_ratio: 0.15
+
+model:
+  backbone: "efficientnet_b4"  # efficientnet_b4 | resnet50
+  pretrained: true
+  num_classes: 1  # binary output (sigmoid)
+  dropout: 0.3
+
+training:
+  # Phase 1: frozen backbone
+  phase1_epochs: 5
+  phase1_lr: 1.0e-3
+
+  # Phase 2: full fine-tuning
+  phase2_epochs: 20
+  phase2_backbone_lr: 1.0e-5
+  phase2_head_lr: 1.0e-4
+
+  batch_size: 32
+  weight_decay: 1.0e-4
+  early_stopping_patience: 5
+  gradient_clip_max_norm: 1.0
+  use_mixed_precision: true
+
+  # Class weighting (set to null for auto-compute from dataset)
+  pos_weight: null
+
+evaluation:
+  # Primary metric for model selection
+  primary_metric: "roc_auc"
+  save_confusion_matrix: true
+  save_roc_curve: true
+  gradcam_samples: 20  # number of samples to visualize
+
+inference:
+  confidence_threshold: 0.5
+  max_upload_size_mb: 100
+  video_max_frames: 150
+  # Multi-modal fusion weights for video analysis
+  visual_weight: 0.45
+  audio_weight: 0.30
+  sync_weight: 0.25
+
+audio:
+  sample_rate: 16000
+  segment_duration: 4.0  # seconds per analysis chunk
+  n_mels: 128
+  n_fft: 1024
+  hop_length: 512
+  model: "wav2vec2-base"  # wav2vec2-base | wav2vec2-large | wav2vec2-xls-r-300m | mel-cnn
+  freeze_feature_extractor: true
+  num_layers_to_use: 4
+  # Training
+  batch_size: 16
+  phase1_epochs: 5
+  phase1_lr: 1.0e-3
+  phase2_epochs: 15
+  phase2_backbone_lr: 1.0e-5
+  phase2_head_lr: 1.0e-4
+  early_stopping_patience: 5
+
+av_sync:
+  sample_rate: 16000
+  lip_frames: 5            # consecutive lip frames per analysis window
+  lip_size: 96             # lip crop resolution
+  fps: 25.0                # target frame rate for lip extraction
+  n_mels: 80
+  embed_dim: 256
+  num_attention_heads: 8
+  num_attention_layers: 2
+  sync_threshold: 0.5
+  # Training
+  batch_size: 16
+  contrastive_epochs: 10
+  contrastive_lr: 1.0e-3
+  temperature: 0.07
+  binary_epochs: 20
+  binary_lr: 5.0e-4
+  early_stopping_patience: 5
+
+paths:
+  weights_dir: "weights"
+  logs_dir: "logs"
+  gradcam_output_dir: "outputs/gradcam"

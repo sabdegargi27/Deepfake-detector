@@ -1,0 +1,42 @@
+data:
+  root_dir: "data/audio_balanced"
+  num_workers: 0
+  pin_memory: false
+
+audio:
+  sample_rate: 16000
+  segment_duration: 4.0
+  n_mels: 128
+  n_fft: 1024
+  hop_length: 512
+  # Options: wav2vec2-base | wav2vec2-large | wav2vec2-xls-r-300m | mel-cnn
+  model: "wav2vec2-base"
+  freeze_feature_extractor: true
+  num_layers_to_use: 4
+  batch_size: 16
+  phase1_epochs: 5
+  phase1_lr: 5.0e-4
+  phase2_epochs: 15
+  phase2_backbone_lr: 5.0e-6
+  phase2_head_lr: 5.0e-5
+  early_stopping_patience: 5
+
+training:
+  use_mixed_precision: true
+  early_stopping_patience: 5
+  gradient_clip_max_norm: 1.0
+
+evaluation:
+  primary_metric: "eer"
+
+# Data sources (all used when training):
+#   - data/audio_raw/asvspoof/    (ASVspoof 2021 LA — baseline coverage)
+#   - data/audio_raw/wavefake/    (WaveFake — vocoder diversity)
+#   - data/audio_raw/in_the_wild/ (In-the-Wild — real-world generalization)
+#   - data/audio_raw/codecfake/   (Codecfake 2024 — codec-based LLM TTS)
+#   - data/audio_raw/mlaad/       (MLAAD v2 2024 — 23 modern TTS systems)
+#   - data/audio_raw/generated_modern/ (Self-generated Edge-TTS/gTTS/Piper)
+
+paths:
+  weights_dir: "weights"
+  logs_dir: "logs"

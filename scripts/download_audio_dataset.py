@@ -1,0 +1,520 @@
+"""
+Download audio deepfake detection datasets.
+
+Supports:
+  - ASVspoof 2021 LA: The standard benchmark for audio anti-spoofing (~600K utterances)
+  - WaveFake: 196K clips from 6 neural vocoder architectures
+  - In-the-Wild: 38K real-world audio deepfakes from YouTube/podcasts
+  - codecfake: Codec-based TTS detection dataset (2024) — covers modern neural codec vocoders
+  - mlaad: Multi-Language Audio Anti-spoofing Dataset v2 (2024) — 23 TTS systems
+  - all: Download all datasets
+
+Usage:
+  python scripts/download_audio_dataset.py --dataset asvspoof
+  python scripts/download_audio_dataset.py --dataset wavefake
+  python scripts/download_audio_dataset.py --dataset in-the-wild
+  python scripts/download_audio_dataset.py --dataset codecfake
+  python scripts/download_audio_dataset.py --dataset mlaad
+  python scripts/download_audio_dataset.py --dataset all
+
+ASVspoof 2021 LA: https://zenodo.org/record/4837263
+WaveFake: https://zenodo.org/record/5642694
+In-the-Wild: https://deepfake-demo.aisec.fraunhofer.de/in_the_wild
+Codecfake: https://zenodo.org/record/11167206
+MLAAD v2: https://zenodo.org/record/10903757
+"""
+
+import argparse
+import os
+import shutil
+import subprocess
+import zipfile
+from pathlib import Path
+
+import requests
+from tqdm import tqdm
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = PROJECT_ROOT / "data"
+AUDIO_RAW_DIR = DATA_DIR / "audio_raw"
+
+ASVSPOOF_URLS = {
+    "LA_eval": "https://zenodo.org/api/records/4837263/files/ASVspoof2021_LA_eval.tar.gz/content",
+}
+
+WAVEFAKE_URL = "https://zenodo.org/api/records/5642694/files/generated_audio.zip/content"
+
+IN_THE_WILD_URL = None  # Original Zenodo record was removed
+
+CODECFAKE_HF_REPO = "ajaykarthick/codecfake-audio"
+
+MLAAD_HF_REPO = "mueller91/MLAAD"
+
+
+def download_file(url: str, dest: Path, chunk_size: int = 8192):
+    """Download a file with a progress bar."""
+    resp = requests.get(url, stream=True, timeout=120)
+    resp.raise_for_status()
+    total = int(resp.headers.get("content-length", 0))
+
+    with open(dest, "wb") as f, tqdm(
+        total=total, unit="B", unit_scale=True, desc=dest.name
+    ) as bar:
+        for chunk in resp.iter_content(chunk_size=chunk_size):
+            f.write(chunk)
+            bar.update(len(chunk))
+
+
+def download_asvspoof():
+    """
+    Download ASVspoof 2021 Logical Access dataset.
+
+    Contains bonafide (real) and spoofed (fake) speech from 100+ attack systems.
+    This is the gold standard for audio anti-spoofing research.
+    """
+    print("=" * 60)
+    print("ASVspoof 2021 — Logical Access (LA)")
+    print("=" * 60)
+    print("  ~600K utterances across train/dev/eval")
+    print("  100+ TTS and voice conversion attack systems")
+    print("  Download size: ~15 GB total")
+    print()
+
+    asvspoof_dir = AUDIO_RAW_DIR / "asvspoof"
+    asvspoof_dir.mkdir(parents=True, exist_ok=True)
+
+    for name, url in ASVSPOOF_URLS.items():
+        zip_path = asvspoof_dir / f"{name}.zip"
+        if zip_path.exists():
+            print(f"  {name}.zip already exists, skipping download.")
+            continue
+
+        print(f"  Downloading {name}...")
+        try:
+            download_file(url, zip_path)
+        except Exception as e:
+            print(f"  Download failed for {name}: {e}")
+            print(f"  You can manually download from: {url}")
+            continue
+
+    for zip_file in asvspoof_dir.glob("*.zip"):
+        extract_marker = asvspoof_dir / f".{zip_file.stem}_extracted"
+        if extract_marker.exists():
+            print(f"  {zip_file.name} already extracted, skipping.")
+            continue
+        print(f"  Extracting {zip_file.name}...")
+        with zipfile.ZipFile(zip_file, "r") as zf:
+            zf.extractall(asvspoof_dir)
+        extract_marker.touch()
+
+    _organize_asvspoof(asvspoof_dir)
+
+    print("\nASVspoof 2021 LA ready!")
+    print(f"  Location: {asvspoof_dir}")
+
+
+def _organize_asvspoof(asvspoof_dir: Path):
+    """Organize ASVspoof files into bonafide/spoof structure using protocol files."""
+    for split in ["train", "dev", "eval"]:
+        for label in ["bonafide", "spoof"]:
+            (asvspoof_dir / split / label).mkdir(parents=True, exist_ok=True)
+
+    protocol_dir = asvspoof_dir / "LA" / "ASVspoof2021_LA_eval" / "keys"
+    if not protocol_dir.exists():
+        protocol_dir = asvspoof_dir / "keys"
+
+    for proto_file in protocol_dir.glob("*.txt") if protocol_dir.exists() else []:
+        print(f"  Parsing protocol: {proto_file.name}")
+        with open(proto_file) as f:
+            for line in f:
+                parts = line.strip().split()
+                if len(parts) >= 5:
+                    utt_id = parts[1]
+                    label = "bonafide" if parts[4] == "bonafide" else "spoof"
+                    # Protocol files reference utterance IDs; actual audio
+                    # remains in the extracted LA directories
+
+
+def download_wavefake():
+    """
+    Download WaveFake dataset from Zenodo.
+
+    Contains 196K audio clips generated by 6 neural vocoder architectures
+    (MelGAN, HiFi-GAN, WaveGlow, Parallel WaveGAN, etc.) plus real LJSpeech.
+    """
+    print("=" * 60)
+    print("WaveFake — Neural Vocoder Generated Audio")
+    print("=" * 60)
+    print("  196K clips from 6 vocoder architectures")
+    print("  Based on LJSpeech (22kHz, English, single speaker)")
+    print("  Download size: ~8 GB total")
+    print()
+
+    wavefake_dir = AUDIO_RAW_DIR / "wavefake"
+    wavefake_dir.mkdir(parents=True, exist_ok=True)
+
+    zip_path = wavefake_dir / "generated_audio.zip"
+    if zip_path.exists():
+        print("  generated_audio.zip already exists, skipping download.")
+    else:
+        print("  Downloading generated_audio.zip (~29 GB)...")
+        print("  URL: https://zenodo.org/records/5642694")
+        try:
+            download_file(WAVEFAKE_URL, zip_path)
+        except Exception as e:
+            print(f"  Download failed: {e}")
+            print("  You can manually download from: https://zenodo.org/records/5642694")
+            print(f"  Place generated_audio.zip in: {wavefake_dir}")
+            return
+
+    extract_marker = wavefake_dir / ".generated_audio_extracted"
+    if extract_marker.exists():
+        print("  Already extracted, skipping.")
+    elif zip_path.exists():
+        print("  Extracting generated_audio.zip...")
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            zf.extractall(wavefake_dir)
+        extract_marker.touch()
+
+    _organize_wavefake(wavefake_dir)
+    print("\nWaveFake ready!")
+    print(f"  Location: {wavefake_dir}")
+
+
+def _organize_wavefake(wavefake_dir: Path):
+    """Create real/fake symlink structure for WaveFake."""
+    real_dir = wavefake_dir / "real"
+    fake_dir = wavefake_dir / "fake"
+    real_dir.mkdir(exist_ok=True)
+    fake_dir.mkdir(exist_ok=True)
+
+    ljspeech_real = wavefake_dir / "ljspeech_real"
+    if ljspeech_real.exists() and not any(real_dir.iterdir()):
+        for wav in ljspeech_real.glob("*.wav"):
+            dest = real_dir / wav.name
+            if not dest.exists():
+                shutil.copy2(wav, dest)
+
+    vocoder_dirs = [
+        d for d in wavefake_dir.iterdir()
+        if d.is_dir() and d.name.startswith("ljspeech_") and d.name != "ljspeech_real"
+    ]
+    for vdir in vocoder_dirs:
+        method_dir = fake_dir / vdir.name.replace("ljspeech_", "")
+        method_dir.mkdir(exist_ok=True)
+        for wav in vdir.glob("*.wav"):
+            dest = method_dir / wav.name
+            if not dest.exists():
+                shutil.copy2(wav, dest)
+
+
+def download_in_the_wild():
+    """
+    Download the In-the-Wild audio deepfake dataset.
+
+    Contains 38K clips of real-world audio deepfakes collected from YouTube,
+    podcasts, and social media — tests generalization beyond lab conditions.
+    """
+    print("=" * 60)
+    print("In-the-Wild — Real-World Audio Deepfakes")
+    print("=" * 60)
+    print("  38K clips from YouTube, podcasts, social media")
+    print("  Tests generalization to unseen attack methods")
+    print("  Download size: ~3 GB")
+    print()
+
+    itw_dir = AUDIO_RAW_DIR / "in_the_wild"
+    itw_dir.mkdir(parents=True, exist_ok=True)
+
+    zip_path = itw_dir / "release_in_the_wild.zip"
+    if zip_path.exists():
+        print("  Zip already exists, skipping download.")
+    else:
+        print("  Downloading In-the-Wild dataset...")
+        try:
+            download_file(IN_THE_WILD_URL, zip_path)
+        except Exception as e:
+            print(f"  Download failed: {e}")
+            print(f"  You can manually download from: {IN_THE_WILD_URL}")
+            print(f"  Place the zip at: {zip_path}")
+            return
+
+    extract_marker = itw_dir / ".extracted"
+    if not extract_marker.exists():
+        print("  Extracting...")
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            zf.extractall(itw_dir)
+        extract_marker.touch()
+
+    _organize_in_the_wild(itw_dir)
+    print("\nIn-the-Wild ready!")
+    print(f"  Location: {itw_dir}")
+
+
+def _organize_in_the_wild(itw_dir: Path):
+    """Organize In-the-Wild into real/fake using the metadata file."""
+    real_dir = itw_dir / "real"
+    fake_dir = itw_dir / "fake"
+    real_dir.mkdir(exist_ok=True)
+    fake_dir.mkdir(exist_ok=True)
+
+    meta_file = itw_dir / "meta.csv"
+    if not meta_file.exists():
+        meta_candidates = list(itw_dir.rglob("meta*.csv")) + list(itw_dir.rglob("*.csv"))
+        if meta_candidates:
+            meta_file = meta_candidates[0]
+        else:
+            print("  Warning: No metadata CSV found. Manual organization needed.")
+            return
+
+    print(f"  Organizing using {meta_file.name}...")
+    import csv
+
+    with open(meta_file) as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            filename = row.get("file", row.get("filename", ""))
+            label = row.get("label", row.get("class", ""))
+
+            if not filename:
+                continue
+
+            src = itw_dir / filename
+            if not src.exists():
+                src_candidates = list(itw_dir.rglob(Path(filename).name))
+                if src_candidates:
+                    src = src_candidates[0]
+                else:
+                    continue
+
+            if label.lower() in ("fake", "spoof", "1"):
+                dest = fake_dir / src.name
+            else:
+                dest = real_dir / src.name
+
+            if not dest.exists():
+                shutil.copy2(src, dest)
+
+
+def download_codecfake():
+    """
+    Download the Codecfake dataset (2024) from Hugging Face.
+
+    Specifically designed to detect modern codec-based TTS systems that use
+    neural audio codecs (EnCodec, SoundStream) as intermediate representations.
+    This covers the generation method used by:
+      - VALL-E (Microsoft)
+      - SpeechX
+      - VoiceBox-style systems
+      - Other LLM-based TTS using codec tokens
+
+    These are the systems most likely to fool models trained only on older data.
+    """
+    print("=" * 60)
+    print("Codecfake — Codec-Based TTS Detection (2024)")
+    print("=" * 60)
+    print("  Covers neural codec vocoders (EnCodec, SoundStream)")
+    print("  Targets VALL-E, SpeechX, and LLM-based TTS systems")
+    print("  The key dataset for detecting 2023-2026 era deepfakes")
+    print(f"  Source: https://huggingface.co/datasets/{CODECFAKE_HF_REPO}")
+    print()
+
+    codecfake_dir = AUDIO_RAW_DIR / "codecfake"
+    codecfake_dir.mkdir(parents=True, exist_ok=True)
+
+    try:
+        from huggingface_hub import snapshot_download
+
+        print("  Downloading from Hugging Face (this may take a while)...")
+        snapshot_download(
+            repo_id=CODECFAKE_HF_REPO,
+            repo_type="dataset",
+            local_dir=str(codecfake_dir),
+            ignore_patterns=["*.md", "*.txt", "*.json"],
+        )
+        print("  Download complete!")
+    except ImportError:
+        print("  huggingface_hub not installed. Trying git clone...")
+        try:
+            subprocess.run(
+                ["git", "lfs", "install"],
+                capture_output=True, check=True,
+            )
+            subprocess.run(
+                ["git", "clone", f"https://huggingface.co/datasets/{CODECFAKE_HF_REPO}", str(codecfake_dir)],
+                check=True, timeout=3600,
+            )
+        except (subprocess.CalledProcessError, FileNotFoundError) as e:
+            print(f"  Download failed: {e}")
+            print(f"  Please manually download from: https://huggingface.co/datasets/{CODECFAKE_HF_REPO}")
+            print(f"  And place files in: {codecfake_dir}")
+            return
+    except Exception as e:
+        print(f"  Download failed: {e}")
+        print(f"  Please manually download from: https://huggingface.co/datasets/{CODECFAKE_HF_REPO}")
+        return
+
+    _organize_codecfake(codecfake_dir)
+    print("\nCodecfake ready!")
+    print(f"  Location: {codecfake_dir}")
+
+
+def _organize_codecfake(codecfake_dir: Path):
+    """Organize Codecfake into train/test with real/fake structure."""
+    for split in ["train", "test"]:
+        for label in ["real", "fake"]:
+            (codecfake_dir / split / label).mkdir(parents=True, exist_ok=True)
+
+    for split_dir in codecfake_dir.iterdir():
+        if not split_dir.is_dir():
+            continue
+        if split_dir.name in ("train", "test"):
+            continue
+
+        for subdir in split_dir.iterdir():
+            if not subdir.is_dir():
+                continue
+            name_lower = subdir.name.lower()
+            if "real" in name_lower or "bonafide" in name_lower or "genuine" in name_lower:
+                target_label = "real"
+            else:
+                target_label = "fake"
+
+            split_name = "train" if "train" in split_dir.name.lower() else "test"
+            target_dir = codecfake_dir / split_name / target_label / subdir.name
+            target_dir.mkdir(parents=True, exist_ok=True)
+
+            for audio_file in subdir.rglob("*"):
+                if audio_file.suffix.lower() in {".wav", ".flac", ".mp3", ".ogg"}:
+                    dest = target_dir / audio_file.name
+                    if not dest.exists():
+                        shutil.copy2(audio_file, dest)
+
+
+def download_mlaad():
+    """
+    Download MLAAD (Multi-Language Audio Anti-spoofing Dataset) from Hugging Face.
+
+    Latest version contains 678 hours of synthetic speech from 140 TTS models
+    with 78 architectures across 51 languages, including modern systems like:
+      - Bark (Suno)
+      - XTTS v2 (Coqui)
+      - Piper TTS
+      - VITS / StyleTTS 2
+      - WhisperSpeech
+      - Many more 2023-2024 systems
+
+    This provides broad coverage of modern open-source TTS systems.
+    """
+    print("=" * 60)
+    print("MLAAD — Multi-Language Audio Anti-spoofing Dataset")
+    print("=" * 60)
+    print("  140 TTS models, 78 architectures, 51 languages")
+    print("  678 hours of synthetic speech")
+    print("  Covers Bark, XTTS, Piper, StyleTTS 2, and many more")
+    print(f"  Source: https://huggingface.co/datasets/{MLAAD_HF_REPO}")
+    print()
+
+    mlaad_dir = AUDIO_RAW_DIR / "mlaad"
+    mlaad_dir.mkdir(parents=True, exist_ok=True)
+
+    try:
+        from huggingface_hub import snapshot_download
+
+        print("  Downloading from Hugging Face (678 hours — this will take a while)...")
+        print("  Tip: You can limit download with --max-images flag in future versions")
+        snapshot_download(
+            repo_id=MLAAD_HF_REPO,
+            repo_type="dataset",
+            local_dir=str(mlaad_dir),
+            ignore_patterns=["*.md", "*.txt", "*.json", "*.py"],
+        )
+        print("  Download complete!")
+    except ImportError:
+        print("  huggingface_hub not installed. Install with: pip install huggingface_hub")
+        print(f"  Then re-run, or manually clone from: https://huggingface.co/datasets/{MLAAD_HF_REPO}")
+        return
+    except Exception as e:
+        print(f"  Download failed: {e}")
+        print(f"  Please manually download from: https://huggingface.co/datasets/{MLAAD_HF_REPO}")
+        return
+
+    _organize_mlaad(mlaad_dir)
+    print("\nMLAAD ready!")
+    print(f"  Location: {mlaad_dir}")
+
+
+def _organize_mlaad(mlaad_dir: Path):
+    """Organize MLAAD into real/fake structure."""
+    real_dir = mlaad_dir / "real"
+    fake_dir = mlaad_dir / "fake"
+    real_dir.mkdir(exist_ok=True)
+    fake_dir.mkdir(exist_ok=True)
+
+    for subdir in mlaad_dir.iterdir():
+        if not subdir.is_dir():
+            continue
+        if subdir.name in ("real", "fake"):
+            continue
+
+        name_lower = subdir.name.lower()
+        if "real" in name_lower or "genuine" in name_lower or "bonafide" in name_lower:
+            target = real_dir
+        else:
+            target = fake_dir / subdir.name
+            target.mkdir(parents=True, exist_ok=True)
+
+        for audio_file in subdir.rglob("*"):
+            if audio_file.suffix.lower() in {".wav", ".flac", ".mp3", ".ogg"}:
+                dest = target / audio_file.name
+                if not dest.exists():
+                    shutil.copy2(audio_file, dest)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Download audio deepfake detection datasets",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Examples:\n"
+            "  python scripts/download_audio_dataset.py --dataset asvspoof\n"
+            "  python scripts/download_audio_dataset.py --dataset wavefake\n"
+            "  python scripts/download_audio_dataset.py --dataset in-the-wild\n"
+            "  python scripts/download_audio_dataset.py --dataset codecfake\n"
+            "  python scripts/download_audio_dataset.py --dataset mlaad\n"
+            "  python scripts/download_audio_dataset.py --dataset all\n"
+        ),
+    )
+    parser.add_argument(
+        "--dataset",
+        choices=["asvspoof", "wavefake", "in-the-wild", "codecfake", "mlaad", "all"],
+        default="all",
+        help="Dataset to download (default: all)",
+    )
+
+    args = parser.parse_args()
+
+    if args.dataset in ("asvspoof", "all"):
+        download_asvspoof()
+    if args.dataset in ("wavefake", "all"):
+        download_wavefake()
+    if args.dataset in ("in-the-wild", "all"):
+        download_in_the_wild()
+    if args.dataset in ("codecfake", "all"):
+        download_codecfake()
+    if args.dataset in ("mlaad", "all"):
+        download_mlaad()
+
+    print("\n" + "=" * 60)
+    print("Next steps:")
+    print("  1. (Optional) Generate additional modern fakes:")
+    print("     python scripts/generate_modern_fakes.py")
+    print("  2. Run audio preprocessing:")
+    print("     python -m deepfake_detector.data.audio_preprocessing")
+    print("  3. Train audio model:")
+    print("     python -m deepfake_detector.training.train_audio")
+    print("=" * 60)
+
+
+if __name__ == "__main__":
+    main()

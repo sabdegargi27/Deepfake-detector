@@ -1,0 +1,50 @@
+data:
+  root_dir: "data"
+  image_size: 224
+  face_margin: 40
+  min_face_size: 60
+  num_workers: 0
+  pin_memory: false
+
+  frames_per_second: 3
+  train_ratio: 0.7
+  val_ratio: 0.15
+  test_ratio: 0.15
+
+model:
+  backbone: "efficientnet_b4"
+  pretrained: true
+  num_classes: 1
+  dropout: 0.3
+
+training:
+  phase1_epochs: 2
+  phase1_lr: 1.0e-3
+
+  phase2_epochs: 3
+  phase2_backbone_lr: 1.0e-5
+  phase2_head_lr: 1.0e-4
+
+  batch_size: 8
+  weight_decay: 1.0e-4
+  early_stopping_patience: 5
+  gradient_clip_max_norm: 1.0
+  use_mixed_precision: false
+
+  pos_weight: null
+
+evaluation:
+  primary_metric: "roc_auc"
+  save_confusion_matrix: true
+  save_roc_curve: true
+  gradcam_samples: 5
+
+inference:
+  confidence_threshold: 0.5
+  max_upload_size_mb: 100
+  video_max_frames: 150
+
+paths:
+  weights_dir: "weights"
+  logs_dir: "logs"
+  gradcam_output_dir: "outputs/gradcam"

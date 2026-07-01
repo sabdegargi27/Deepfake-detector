@@ -1,0 +1,45 @@
+# Dataset and model weights (large files)
+data/
+# weights/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+./weights/
+
+# Virtual environment
+venv/
+env/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs and outputs
+logs/
+outputs/
+*.log
+wandb/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Node / React frontend
+node_modules/
+frontend/dist/
+
+# Misc
+*.zip
+*.tar.gz

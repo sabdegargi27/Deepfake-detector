@@ -1,0 +1,63 @@
+# Training config for diverse/combined dataset.
+# Use after merging 140k-faces (StyleGAN) with diverse-faces (DFF: diffusion + face-swap).
+#
+# Key differences from default:
+#   - More Phase 2 epochs (25) for the model to learn diverse manipulation patterns
+#   - Slightly lower Phase 1 LR to avoid forgetting during warm-up on mixed data
+#   - Early stopping patience of 7 (diverse data needs more epochs to converge)
+#
+# Usage:
+#   python -m deepfake_detector.training.train --config deepfake_detector/configs/diverse_training.yaml
+
+data:
+  root_dir: "data"
+  image_size: 380
+  face_margin: 80
+  min_face_size: 60
+  num_workers: 4
+  pin_memory: true
+
+  frames_per_second: 3
+
+  train_ratio: 0.7
+  val_ratio: 0.15
+  test_ratio: 0.15
+  diverse_augmentation: true  # Extra augmentations simulating AI-editing artifacts
+
+model:
+  backbone: "efficientnet_b4"
+  pretrained: true
+  num_classes: 1
+  dropout: 0.4          # Slightly higher dropout for larger, more diverse dataset
+
+training:
+  phase1_epochs: 5
+  phase1_lr: 5.0e-4     # Gentler warm-up for mixed-domain data
+
+  phase2_epochs: 25     # More epochs — diverse fakes need longer to learn
+  phase2_backbone_lr: 1.0e-5
+  phase2_head_lr: 1.0e-4
+
+  batch_size: 16
+  weight_decay: 1.0e-4
+  early_stopping_patience: 7
+  gradient_clip_max_norm: 1.0
+  use_mixed_precision: true
+
+  pos_weight: null
+
+evaluation:
+  primary_metric: "roc_auc"
+  save_confusion_matrix: true
+  save_roc_curve: true
+  gradcam_samples: 20
+
+inference:
+  confidence_threshold: 0.5
+  max_upload_size_mb: 100
+  video_max_frames: 150
+
+paths:
+  weights_dir: "weights"
+  logs_dir: "logs"
+  gradcam_output_dir: "outputs/gradcam"
